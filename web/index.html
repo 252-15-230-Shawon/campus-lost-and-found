@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Campus Lost & Found Management System</title>
+    <style>
+        :root {
+            --bg: #0b1120; --card: #111827; --border: #1e293b; --primary: #3b82f6;
+            --primary-hover: #2563eb; --text: #f8fafc; --muted: #94a3b8;
+            --lost: #ef4444; --found: #10b981; --claimed: #f59e0b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+        header { background: #111827; border-bottom: 1px solid var(--border); padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { font-size: 1.3rem; }
+        header h1 span { color: var(--primary); }
+        .container { max-width: 1100px; width: 100%; margin: 26px auto; padding: 0 20px; flex: 1; }
+        .grid { display: grid; grid-template-columns: 330px 1fr; gap: 22px; }
+        @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+        .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+        label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 5px; }
+        input, select, textarea { width: 100%; background: #0f172a; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; }
+        .btn { margin-top: 14px; width: 100%; padding: 11px; border: none; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 600; cursor: pointer; }
+        .btn:hover { background: var(--primary-hover); }
+        .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+        .toolbar input { flex: 1; min-width: 180px; }
+        .filter-btn { background: #0f172a; border: 1px solid var(--border); color: var(--muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+        .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .items-list { display: grid; gap: 12px; }
+        .item-card { background: #0f172a; border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+        .item-top { display: flex; justify-content: space-between; gap: 10px; }
+        .badges { display: flex; gap: 6px; }
+        .badge { font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 999px; }
+        .badge.LOST { background: rgba(239,68,68,.15); color: var(--lost); }
+        .badge.FOUND { background: rgba(16,185,129,.15); color: var(--found); }
+        .badge.CLAIMED { background: rgba(245,158,11,.15); color: var(--claimed); }
+        .meta { color: var(--muted); font-size: 0.82rem; margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap; }
+        .desc { margin-top: 8px; color: #cbd5e1; font-size: 0.88rem; }
+        .actions { margin-top: 12px; display: flex; gap: 8px; }
+        .act-btn { padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font-size: 0.8rem; }
+        footer { border-top: 1px solid var(--border); padding: 14px; text-align: center; color: var(--muted); font-size: 0.82rem; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1>Campus <span>Lost & Found</span></h1>
+        <div style="font-size:.82rem;color:var(--muted)">Daffodil International University • OOP Lab</div>
+    </div>
+    <div style="font-size:.85rem;color:var(--primary)">Admin Mode</div>
+</header>
+<main class="container">
+    <div class="grid">
+        <section class="panel">
+            <h3>Report Item</h3>
+            <form id="itemForm">
+                <label>Title</label>
+                <input id="title" required placeholder="e.g., Black Wallet" />
+                <label>Type</label>
+                <select id="type"><option value="LOST">LOST</option><option value="FOUND">FOUND</option></select>
+                <label>Location</label>
+                <input id="location" required placeholder="e.g., AB-4, Library" />
+                <label>Date</label>
+                <input type="date" id="date" required />
+                <label>Contact</label>
+                <input id="contact" required placeholder="01XXXXXXXXX" />
+                <label>Description</label>
+                <textarea id="description" placeholder="Details..."></textarea>
+                <button class="btn" type="submit">Submit Report</button>
+            </form>
+        </section>
+        <section class="panel">
+            <div class="toolbar">
+                <input id="searchInput" placeholder="Search title or location..." />
+                <button class="filter-btn active" data-filter="ALL">All</button>
+                <button class="filter-btn" data-filter="LOST">Lost</button>
+                <button class="filter-btn" data-filter="FOUND">Found</button>
+            </div>
+            <div id="itemsList" class="items-list"></div>
+        </section>
+    </div>
+</main>
+<footer>Mohammad Tanjir Siddique Shawon • ID: 252-15-230 • Section: 69_P</footer>
+<script>
+    let allItems = [], currentFilter = 'ALL';
+    document.getElementById('date').valueAsDate = new Date();
+    async function loadItems() {
+        const res = await fetch('/api/items');
+        allItems = await res.json();
+        renderItems();
+    }
+    function renderItems() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = allItems.filter(i => (currentFilter === 'ALL' || i.type === currentFilter) &&
+            (i.title.toLowerCase().includes(q) || i.location.toLowerCase().includes(q))).reverse();
+        document.getElementById('itemsList').innerHTML = filtered.length ? filtered.map(i => `
+                <div class="item-card">
+                    <div class="item-top">
+                        <strong>${i.title}</strong>
+                        <div class="badges">
+                            <span class="badge ${i.type}">${i.type}</span>
+                            ${i.status === 'CLAIMED' ? '<span class="badge CLAIMED">CLAIMED</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="meta"><span>📍 ${i.location}</span><span>📅 ${i.date || 'N/A'}</span><span>📞 ${i.contact}</span></div>
+                    <div class="desc">${i.description || ''}</div>
+                    <div class="actions">
+                        ${i.status !== 'CLAIMED' ? `<button class="act-btn" onclick="claimItem(${i.id})">Mark Claimed</button>` : ''}
+                        <button class="act-btn" onclick="deleteItem(${i.id})">Delete</button>
+                    </div>
+                </div>`).join('') : '<div style="color:var(--muted);text-align:center;padding:28px">No items found.</div>';
+    }
+    document.getElementById('itemForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        await fetch('/api/items', { method: 'POST', body: new URLSearchParams({
+                title: title.value, type: type.value, location: location.value,
+                date: date.value, contact: contact.value, description: description.value
+            })});
+        e.target.reset();
+        document.getElementById('date').valueAsDate = new Date();
+        loadItems();
+    });
+    async function claimItem(id) { await fetch('/api/claim', { method: 'POST', body: new URLSearchParams({ id }) }); loadItems(); }
+    async function deleteItem(id) { await fetch('/api/delete', { method: 'POST', body: new URLSearchParams({ id }) }); loadItems(); }
+    searchInput.addEventListener('input', renderItems);
+    document.querySelectorAll('.filter-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active'); currentFilter = b.dataset.filter; renderItems();
+    }));
+    loadItems();
+</script>
+</body>
+</html>
